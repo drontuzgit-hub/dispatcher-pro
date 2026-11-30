@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Собутыльник</title>
+<meta name="description" content="Голосовой собеседник для душевных посиделок. Развлекательное приложение 18+.">
+<meta name="theme-color" content="#1d1410">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Вход: 18+, согласие, выбор персонажа ===== -->
+<section id="gate" class="screen hidden">
+  <div class="card" id="gate-age">
+    <div class="big-emoji">🥃</div>
+    <h1>Собутыльник</h1>
+    <p>Развлекательный голосовой собеседник для душевных посиделок. Не призывает пить — наоборот, напомнит про воду, закуску и такси.</p>
+    <p><b>Вам уже исполнилось 18 лет?</b></p>
+    <div class="row">
+      <button class="btn primary" id="age-yes">Да, мне 18+</button>
+      <button class="btn" id="age-no">Нет</button>
+    </div>
+  </div>
+  <div class="card hidden" id="gate-consent">
+    <h2>Ваши данные</h2>
+    <p>Имена, память о людях и история вечеров хранятся <b>только на этом устройстве</b>.</p>
+    <p>Если подключить облачный ИИ, текст ваших реплик (уже распознанный, без записи голоса) и короткие заметки о компании будут отправляться ИИ через ваш прокси, чтобы собеседник отвечал живо. Распознавание речи в браузере Chrome тоже работает через серверы Google.</p>
+    <p>Без согласия приложение работает на встроенном сценарии и базах.</p>
+    <div class="col">
+      <button class="btn primary" id="consent-yes">Согласен — можно облачный ИИ</button>
+      <button class="btn" id="consent-no">Только на устройстве</button>
+    </div>
+    <p class="small">Изменить можно в любой момент в Настройках.</p>
+  </div>
+  <div class="card hidden" id="gate-char">
+    <h2>С кем посидим?</h2>
+    <div id="char-list" class="char-list"></div>
+  </div>
+  <div class="card hidden" id="gate-under">
+    <div class="big-emoji">🧃</div>
+    <h2>Приходи, когда подрастёшь!</h2>
+    <p>Это приложение — только для взрослых.</p>
+  </div>
+</section>
+
+<!-- ===== Главный экран ===== -->
+<main id="app" class="screen hidden">
+  <header class="top">
+    <div class="stagebar" id="stagebar" title="Стадия">
+      <div class="stage-segs" id="stage-segs"></div>
+      <div class="stage-name" id="stage-name">Трезвый</div>
+    </div>
+    <button class="mode-chip" id="mode-chip" title="Где мозг">☁️</button>
+    <button class="icon-btn" id="menu-btn" aria-label="Меню">☰</button>
+  </header>
+
+  <section class="scene">
+    <div class="avatar-wrap" id="avatar-wrap">
+      <div id="avatar"></div>
+      <div class="zzz hidden" id="zzz">Z<span>z</span><span>z</span></div>
+    </div>
+    <div class="table">
+      <div class="glasses" id="glasses"></div>
+      <div class="counter"><span id="units">0</span> у.е. · <span id="choks">0</span> чок</div>
+    </div>
+  </section>
+
+  <section class="log" id="log" aria-live="polite"></section>
+
+  <div class="interim hidden" id="interim"></div>
+
+  <section class="people" id="people"></section>
+
+  <section class="controls">
+    <button class="chok" id="chok-btn">Чок!</button>
+    <button class="mic" id="mic-btn" aria-label="Говорить"><span class="mic-ico">🎤</span></button>
+    <button class="kbd" id="kbd-btn" aria-label="Написать">⌨️</button>
+  </section>
+  <form class="textin hidden" id="textin">
+    <input id="text-input" type="text" placeholder="Напишите реплику..." autocomplete="off">
+    <button class="btn primary" type="submit">➤</button>
+  </form>
+</main>
+
+<!-- ===== Меню ===== -->
+<div class="sheet hidden" id="menu">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>Меню</b><button class="icon-btn" data-close>✕</button></div>
+    <div class="menu-grid">
+      <button data-say="давай сыграем во что-нибудь">🎲<span>Игры</span></button>
+      <button data-say="что бы такого закусить, подскажи закуску">🥒<span>Закуски</span></button>
+      <button data-say="расскажи анекдот">😂<span>Анекдоты</span></button>
+      <button data-say="спой песню">🎵<span>Песни</span></button>
+      <button data-say="коктейль посоветуй, ты же бармен">🍸<span>Бармен</span></button>
+      <button data-say="скажи тост">🥂<span>Тост</span></button>
+      <button data-open="lawyer">⚖️<span>Юрист</span></button>
+      <button data-open="taxi">🚕<span>Такси</span></button>
+      <button data-open="settings">⚙️<span>Настройки</span></button>
+    </div>
+    <div class="row wrap">
+      <button class="btn small-btn" data-say="спокойной ночи">🌙 Спокойной ночи</button>
+      <button class="btn small-btn" id="new-evening">🔄 Новый вечер</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="lawyer">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>⚖️ Юрист (право РК)</b><button class="icon-btn" data-close>✕</button></div>
+    <p class="small">Задайте вопрос голосом или выберите тему. Это общая справка, не консультация.</p>
+    <div class="col">
+      <button class="btn" data-say="юрист, что будет если пьяный за рулём">🚗 ПДД и «пьяный за рулём»</button>
+      <button class="btn" data-say="юрист, соседи жалуются на шум после 23">🔊 Шум после 23:00</button>
+      <button class="btn" data-say="юрист, трудовой спор, не платят зарплату">💼 Трудовые споры</button>
+      <button class="btn" data-say="юрист, хочу вернуть товар в магазин, права потребителя">🛒 Защита прав потребителей</button>
+      <button class="btn" data-say="юрист, что делать если задержала полиция">👮 Если задержали</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="taxi">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>🚕 Такси</b><button class="icon-btn" data-close>✕</button></div>
+    <p>Выпил — за руль нельзя. Машину заберёшь завтра.</p>
+    <div class="col" id="taxi-links"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="settings">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>⚙️ Настройки</b><button class="icon-btn" data-close>✕</button></div>
+
+    <h3>Мозг</h3>
+    <div class="seg" id="mode-seg">
+      <button data-mode="auto">Авто</button><button data-mode="online">Онлайн</button><button data-mode="offline">Офлайн</button>
+    </div>
+    <label class="field">Адрес прокси ИИ (Cloudflare Worker)
+      <input id="proxy-url" type="url" placeholder="https://sobutylnik-proxy.ваше-имя.workers.dev">
+    </label>
+    <div class="row"><button class="btn small-btn" id="proxy-test">Проверить</button><span class="small" id="proxy-status"></span></div>
+    <label class="check"><input type="checkbox" id="consent-cb"> Разрешаю отправлять текст реплик облачному ИИ</label>
+
+    <h3>Голос</h3>
+    <label class="field">Голос озвучки
+      <select id="voice-sel"></select>
+    </label>
+    <label class="field">Язык распознавания
+      <select id="lang-sel"><option value="ru-RU">Русский</option><option value="kk-KZ">Қазақша</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="tts-cb" checked> Озвучивать ответы</label>
+    <label class="check"><input type="checkbox" id="mat-cb"> Мат 18+ (лёгкий)</label>
+
+    <h3>Напитки (условные единицы)</h3>
+    <div class="units" id="units-edit"></div>
+
+    <h3>Персонаж</h3>
+    <div class="char-list mini" id="char-list-2"></div>
+
+    <h3>Память (только на этом устройстве)</h3>
+    <div id="people-list" class="people-list"></div>
+    <div class="row wrap">
+      <button class="btn small-btn danger" id="del-history">Удалить историю вечеров</button>
+      <button class="btn small-btn danger" id="del-all">Удалить всю память</button>
+    </div>
+
+    <h3>Офлайн-пакет</h3>
+    <div id="offline-pack" class="small">Скачиваемый пакет (распознавание Vosk, голоса Piper, полные базы, локальный ИИ) появится в следующем обновлении.</div>
+
+    <h3>О приложении</h3>
+    <p class="small">«Собутыльник» — развлекательный собеседник, а не помощник в выпивке. Береги себя: вода, закуска, такси. Тяжело на душе — звони 112, 111, 150.<br>Версия <span id="ver"></span>. Базы анекдотов и рецептов — для личного использования.</p>
+  </div>
+</div>
+
+<!-- Будильник -->
+<div class="sheet hidden" id="alarm">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>⏰ Утренний будильник</b><button class="icon-btn" data-close>✕</button></div>
+    <p>Во сколько разбудить?</p>
+    <input type="time" id="alarm-time" value="09:00" class="time-in">
+    <div class="col">
+      <button class="btn primary" id="alarm-set">Поставить</button>
+      <button class="btn" id="alarm-ics">📅 Добавить будильник в телефон (.ics)</button>
+    </div>
+    <p class="small">Уведомление придёт, если приложение открыто или установлено и браузер не выгрузил его. Надёжнее — добавить в телефон кнопкой выше.</p>
+  </div>
+</div>
+
+<!-- Утро -->
+<div class="sheet hidden" id="wake">
+  <div class="sheet-body center">
+    <div class="big-emoji">⏰</div>
+    <h2>Подъём!</h2>
+    <button class="btn primary" id="wake-btn">Я живой...</button>
+  </div>
+</div>
+
+<!-- Кризис -->
+<div class="sheet hidden" id="crisis">
+  <div class="sheet-body">
+    <div class="sheet-head"><b>Ты не один</b><button class="icon-btn" data-close>✕</button></div>
+    <p>Пожалуйста, поговори с живым человеком прямо сейчас. Если опасность прямо сейчас — звони 112.</p>
+    <div class="col" id="crisis-links"></div>
+    <p class="small">Телефон доверия 150 также отвечает в WhatsApp: +7 708 106 08 10.</p>
+  </div>
+</div>
+
+<!-- Крокодил -->
+<div class="sheet hidden" id="croc">
+  <div class="sheet-body center">
+    <div class="sheet-head"><b>🐊 Крокодил</b><button class="icon-btn" data-close>✕</button></div>
+    <p class="small">Покажи это слово жестами, без звуков!</p>
+    <div class="croc-word" id="croc-word">...</div>
+    <button class="btn" id="croc-next">Угадали! Следующее</button>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="vendor/dexie.min.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
