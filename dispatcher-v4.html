@@ -184,6 +184,8 @@ tr:hover td{background:#fafbfc;}
     <input type="password" id="loginPassword" placeholder="Пароль">
     <button class="login-btn" onclick="doLogin()">Войти</button>
     <div class="login-error" id="loginError">Неверный логин или пароль</div>
+    <button type="button" onclick="startGuest()" style="width:100%;margin-top:14px;padding:12px;background:white;color:#0f3460;border:2px solid #0f3460;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;">👀 Посмотреть как гость</button>
+    <p style="margin-top:10px;font-size:13px;color:#666;text-align:center;">Логин и пароль гостя: <b>guest</b></p>
   </div>
 </div>
 
@@ -201,6 +203,7 @@ tr:hover td{background:#fafbfc;}
   </div>
 
   <div class="nav" id="mainNav"></div>
+  <div id="guestBar" style="display:none;background:#fff3cd;color:#5c4400;padding:10px 24px;font-size:14px;">👀 Гостевой просмотр: заказы и имена вымышленные, изменить ничего нельзя.</div>
 
   <div class="content">
     <!-- СТРАНИЦА: СТАТИСТИКА -->
@@ -428,6 +431,8 @@ function doLogin() {
   const password = document.getElementById('loginPassword').value.trim();
   if (!username || !password) { showLoginError('Заполни оба поля'); return; }
 
+  if (username.toLowerCase() === 'guest' && password.toLowerCase() === 'guest') { startGuest(); return; }
+
   const btn = document.querySelector('.login-btn');
   btn.textContent = 'Вхожу...';
   btn.disabled = true;
@@ -444,6 +449,53 @@ function doLogin() {
     })
     .catch(() => showLoginError('Ошибка подключения'))
     .finally(() => { btn.textContent = 'Войти'; btn.disabled = false; });
+}
+
+// ===== ГОСТЕВОЙ ПРОСМОТР =====
+// Гость видит вымышленные данные из этого файла. Запросы на сервер от него не уходят.
+function startGuest() {
+  currentUser = { name: 'Гость', role: 'admin', guest: true };
+  startApp();
+}
+
+function guestData(params) {
+  const at = (days, time) => {
+    const d = new Date(); d.setDate(d.getDate() + days);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-') + 'T' + time;
+  };
+  const day = (days, time) => at(days, time).slice(0, 10).split('-').reverse().join('.') + ' ' + time;
+  const orders = [
+    ['ЗАК-112', 'Алматы → Астана', 'Пример Строй', 'новый', at(1, '08:00'), at(2, '18:00'), 'Стройматериалы, 18 т, тент', 'Диспетчер 1'],
+    ['ЗАК-111', 'Алматы → Актау', 'Пример Нефть', 'новый', at(2, '07:30'), at(6, '12:00'), 'Оборудование, 6 т, нужны ремни', 'Диспетчер 2'],
+    ['ЗАК-110', 'Алматы → Шымкент', 'Пример Фарм', 'в пути', at(0, '06:00'), at(0, '20:00'), 'Медикаменты, +2..+8 °C', 'Диспетчер 1'],
+    ['ЗАК-109', 'Караганда → Алматы', 'Пример Металл', 'в пути', at(-1, '09:00'), at(1, '10:00'), 'Прокат, 20 т', 'Диспетчер 3'],
+    ['ЗАК-108', 'Алматы → Тараз', 'Пример Маркет', 'в пути', at(0, '07:00'), at(0, '17:00'), 'Продукты, 9 т', 'Диспетчер 2'],
+    ['ЗАК-107', 'Астана → Костанай', 'Пример Агро', 'ошибка', at(-1, '08:00'), at(0, '09:00'), 'Поломка в пути, ищем замену', 'Диспетчер 3'],
+    ['ЗАК-106', 'Алматы → Конаев', 'Пример Маркет', 'доставлен', at(-1, '10:00'), at(-1, '13:00'), 'Сдано без замечаний', 'Диспетчер 1'],
+    ['ЗАК-105', 'Шымкент → Алматы', 'Пример Текстиль', 'доставлен', at(-2, '06:00'), at(-2, '19:00'), 'Ткани, 4 т', 'Диспетчер 2'],
+    ['ЗАК-104', 'Алматы → Талдыкорган', 'Пример Строй', 'доставлен', at(-3, '08:00'), at(-3, '14:00'), 'Плитка, 12 т', 'Диспетчер 1'],
+    ['ЗАК-103', 'Алматы → Караганда', 'Пример Насосы', 'доставлен', at(-5, '07:00'), at(-4, '09:00'), 'Насосы, 24 т', 'Диспетчер 3']
+  ].map((o, i) => ({ rowIndex: i + 2, 'Номер заказа': o[0], 'Маршрут': o[1], 'ФИО клиента': o[2], 'Контакт': 'контакт скрыт', 'Статус': o[3], 'Время выезда': o[4], 'Время доставки': o[5], 'Заметки': o[6], 'Кто добавил': o[7] }));
+  const count = st => orders.filter(o => o['Статус'] === st).length;
+  const byDispatcher = {};
+  orders.forEach(o => { byDispatcher[o['Кто добавил']] = (byDispatcher[o['Кто добавил']] || 0) + 1; });
+  const history = [
+    [day(0, '09:12'), 'Диспетчер 3', 'Диспетчер', 'Изменён заказ', 'ЗАК-107', 'Статус: в пути → ошибка. Поломка, ищем замену'],
+    [day(0, '08:40'), 'Диспетчер 1', 'Диспетчер', 'Добавлен заказ', 'ЗАК-112', 'Алматы → Астана'],
+    [day(0, '06:05'), 'Диспетчер 1', 'Диспетчер', 'Изменён заказ', 'ЗАК-110', 'Статус: новый → в пути'],
+    [day(-1, '17:20'), 'Руководитель', 'Руководитель', 'Изменён заказ', 'ЗАК-111', 'Срок доставки сдвинут на день'],
+    [day(-1, '13:02'), 'Диспетчер 1', 'Диспетчер', 'Изменён заказ', 'ЗАК-106', 'Статус: в пути → доставлен'],
+    [day(-2, '19:10'), 'Диспетчер 2', 'Диспетчер', 'Изменён заказ', 'ЗАК-105', 'Статус: в пути → доставлен']
+  ].map(h => ({ 'Дата': h[0], 'Пользователь': h[1], 'Роль': h[2], 'Действие': h[3], 'Номер заказа': h[4], 'Детали': h[5] }));
+  const users = [['Руководитель', 'admin', 'да'], ['Диспетчер 1', 'dispatcher', 'да'], ['Диспетчер 2', 'dispatcher', 'да'], ['Диспетчер 3', 'dispatcher', 'да'], ['Менеджер', 'manager', 'да'], ['Пример Строй', 'client', 'да'], ['Пример Фарм', 'client', 'да'], ['Пример Агро', 'client', 'нет']]
+    .map((u, i) => ({ rowIndex: i + 2, 'Имя': u[0], 'Роль': u[1], 'Активен': u[2] }));
+  const answers = {
+    getOrders: { success: true, orders },
+    getStats: { success: true, stats: { total: orders.length, new: count('новый'), active: count('в пути'), done: count('доставлен'), error: count('ошибка'), byDispatcher } },
+    getHistory: { success: true, history },
+    getUsers: { success: true, users }
+  };
+  return Promise.resolve(answers[params.action] || { success: false, error: 'Гостевой просмотр: изменить ничего нельзя' });
 }
 
 function showLoginError(msg) {
@@ -469,13 +521,15 @@ document.getElementById('loginPassword').addEventListener('keydown', e => {
 function startApp() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
+  document.getElementById('guestBar').style.display = currentUser.guest ? 'block' : 'none';
 
   // Хедер
   document.getElementById('headerUser').textContent = '👤 ' + currentUser.name;
+  document.getElementById('headerUser').style.display = currentUser.guest ? 'none' : '';
   const roleLabels = { admin: '👑 Руководитель', dispatcher: '👨‍💼 Диспетчер', manager: '📋 Менеджер', client: '👤 Клиент' };
   const roleClasses = { admin: 'role-admin', dispatcher: 'role-dispatcher', manager: 'role-manager', client: 'role-client' };
   const roleEl = document.getElementById('headerRole');
-  roleEl.textContent = roleLabels[currentUser.role] || currentUser.role;
+  roleEl.textContent = currentUser.guest ? '👀 Гость' : (roleLabels[currentUser.role] || currentUser.role);
   roleEl.className = 'role-badge ' + (roleClasses[currentUser.role] || '');
 
   // Навигация по роли
@@ -530,12 +584,12 @@ function showPage(id, btn) {
   if (id === 'history') loadHistory();
   if (id === 'users') {
     const title = document.getElementById('usersPageTitle');
-    title.textContent = currentUser.role === 'admin' ? '👥 Управление пользователями' : '👥 Команда';
+    title.textContent = currentUser.role === 'admin' && !currentUser.guest ? '👥 Управление пользователями' : '👥 Команда';
     loadUsers();
   }
   if (id === 'orders') {
     const addCard = document.getElementById('addOrderCard');
-    addCard.style.display = (currentUser.role === 'admin' || currentUser.role === 'dispatcher') ? 'block' : 'none';
+    addCard.style.display = !currentUser.guest && (currentUser.role === 'admin' || currentUser.role === 'dispatcher') ? 'block' : 'none';
   }
 }
 
@@ -560,8 +614,8 @@ function renderOrders() {
     return true;
   });
 
-  const canEdit = currentUser.role === 'admin' || currentUser.role === 'dispatcher';
-  const canDelete = currentUser.role === 'admin';
+  const canEdit = !currentUser.guest && (currentUser.role === 'admin' || currentUser.role === 'dispatcher');
+  const canDelete = !currentUser.guest && currentUser.role === 'admin';
 
   if (!orders.length) {
     document.getElementById('ordersTable').innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>Заказов не найдено</p></div>';
@@ -761,7 +815,7 @@ function loadUsers() {
 
 function renderUsers(filterRole) {
   const data = window._users || [];
-  const isAdmin = currentUser.role === 'admin';
+  const isAdmin = currentUser.role === 'admin' && !currentUser.guest;
   const roleLabels = { admin: '👑 Руководитель', dispatcher: '👨‍💼 Диспетчер', manager: '📋 Менеджер', client: '👤 Клиент' };
   const roleIcons  = { admin: '👑', dispatcher: '👨‍💼', manager: '📋', client: '👤' };
   const roleBgColors = { admin: '#fff3cd', dispatcher: '#d1fae5', manager: '#dbeafe', client: '#f3e8ff' };
@@ -919,11 +973,13 @@ function searchClientOrder() {
 
 // ===== УТИЛИТЫ =====
 function post(params) {
+  if (currentUser && currentUser.guest) return guestData(params);
   const body = new URLSearchParams(params);
   return fetch(SCRIPT_URL, { method: 'POST', body }).then(r => r.json());
 }
 
 function get(params) {
+  if (currentUser && currentUser.guest) return guestData(params);
   const qs = new URLSearchParams(params).toString();
   return fetch(`${SCRIPT_URL}?${qs}`).then(r => r.json()).then(d => {
     if (d && d.success === false) showToast('❌ ' + (d.error || 'Ошибка сервера'), 'error');
@@ -949,7 +1005,9 @@ document.querySelectorAll('.modal').forEach(m => {
 
 // Автовход если сессия сохранена
 const saved = localStorage.getItem('dispUser');
-if (saved) {
+if (new URLSearchParams(location.search).has('guest')) {
+  startGuest();
+} else if (saved) {
   try { currentUser = JSON.parse(saved); startApp(); } catch(e) { localStorage.removeItem('dispUser'); }
 }
 
